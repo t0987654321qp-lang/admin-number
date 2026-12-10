@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة إدارة مطبخ نمبر ون</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Cairo', 'sans-serif'], serif: ['Amiri', 'serif'] },
+                    colors: {
+                        cream: { 50: '#FDF8F5', 100: '#F8EFEA', 200: '#EFE0D6' },
+                        cocoa: { 700: '#5A382A', 800: '#3E2419', 900: '#2B1810' },
+                        caramel: { 400: '#DFA366', 500: '#C88A4B', 600: '#A66D33' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #FDF8F5; color: #2B1810; overflow-x: hidden; }
+    </style>
+</head>
+<body class="antialiased min-h-screen pb-14">
+
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-cream-200">
+        <div class="max-w-5xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="font-serif text-2xl sm:text-3xl font-bold text-cocoa-900">إدارة مطبخ نمبر ون</h1>
+                <p id="connStatus" class="text-xs font-bold text-emerald-700 mt-0.5">جاري الاتصال بالسحابة...</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="enableBgAlerts()" id="bgAlertBtn" class="bg-amber-500 hover:bg-amber-400 text-cocoa-900 font-extrabold px-3.5 py-2 rounded-2xl text-xs shadow">📲 تفعيل إشعارات الخلفية</button>
+                <button onclick="testBeep()" class="bg-cream-100 hover:bg-cream-200 text-cocoa-900 font-bold px-3.5 py-2 rounded-2xl text-xs">🔔 تجربة الصوت</button>
+                <button onclick="pullCloud()" class="bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-4 py-2 rounded-2xl text-xs shadow">🔄 تحديث الآن</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 pt-6 space-y-6">
+        <!-- التبويبات -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <button onclick="switchTab('orders')" id="tab-orders" class="admin-tab bg-cocoa-900 text-white font-extrabold py-3 px-4 rounded-2xl text-xs sm:text-sm shadow">
+                1. الطلبات (<span id="count-orders">0</span>)
+            </button>
+            <button onclick="switchTab('chats')" id="tab-chats" class="admin-tab bg-white text-cocoa-900 border border-cream-200 font-extrabold py-3 px-4 rounded-2xl text-xs sm:text-sm">
+                2. المراسلة (<span id="count-chats">0</span>)
+            </button>
+            <button onclick="switchTab('menu')" id="tab-menu" class="admin-tab bg-white text-cocoa-900 border border-cream-200 font-extrabold py-3 px-4 rounded-2xl text-xs sm:text-sm">
+                3. القائمة والحلويات
+            </button>
+            <button onclick="switchTab('contact')" id="tab-contact" class="admin-tab bg-white text-cocoa-900 border border-cream-200 font-extrabold py-3 px-4 rounded-2xl text-xs sm:text-sm">
+                4. الهاتف والموقع
+            </button>
+        </div>
+
+        <!-- 1. الطلبات -->
+        <section id="panel-orders" class="admin-panel space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-serif text-2xl font-bold">الطلبات الواردة</h2>
+                <button onclick="clearAllOrders()" class="text-xs font-extrabold text-rose-700 hover:underline">مسح الكل</button>
+            </div>
+            <div id="orders-list" class="space-y-3"></div>
+        </section>
+
+        <!-- 2. المراسلة -->
+        <section id="panel-chats" class="admin-panel hidden space-y-4">
+            <h2 class="font-serif text-2xl font-bold">رسائل الزبائن</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div id="chats-threads-list" class="bg-white border border-cream-200 rounded-3xl p-3 space-y-2 max-h-96 overflow-y-auto"></div>
+                <div class="md:col-span-2 bg-white border border-cream-200 rounded-3xl flex flex-col h-[420px] overflow-hidden">
+                    <div id="admin-chat-header" class="px-4 py-3 bg-cream-100 border-b border-cream-200 text-xs font-extrabold">اختر محادثة من القائمة</div>
+                    <div id="admin-chat-box" class="flex-1 p-4 overflow-y-auto space-y-2.5"></div>
+                    <form onsubmit="sendAdminReply(event)" class="p-3 border-t border-cream-200 flex gap-2">
+                        <input type="text" id="admin-reply-input" placeholder="اكتب ردك للزبون..." class="flex-1 bg-cream-50 border border-cream-200 rounded-xl px-3 py-2 text-xs font-semibold">
+                        <button type="submit" class="bg-cocoa-900 text-white font-bold px-4 py-2 rounded-xl text-xs">إرسال الرد</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. القائمة والحلويات -->
+        <section id="panel-menu" class="admin-panel hidden space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-serif text-2xl font-bold">إدارة القائمة والأسعار</h2>
+                <button onclick="resetDefaultMenu()" class="bg-cream-100 hover:bg-cream-200 text-cocoa-900 font-bold px-3.5 py-2 rounded-xl text-xs">استعادة القائمة الافتراضية</button>
+            </div>
+            <div id="admin-menu-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </section>
+
+        <!-- 4. الهاتف والموقع -->
+        <section id="panel-contact" class="admin-panel hidden">
+            <div class="bg-white border border-cream-200 rounded-3xl p-5 max-w-lg space-y-3">
+                <h2 class="font-serif text-2xl font-bold">معلومات التواصل والموقع</h2>
+                <div>
+                    <label class="block text-xs font-extrabold mb-1">رقم الواتساب</label>
+                    <input type="text" id="cfg-phone" class="w-full bg-cream-50 border border-cream-200 rounded-xl px-3 py-2 text-sm font-semibold">
+                </div>
+                <div>
+                    <label class="block text-xs font-extrabold mb-1">الموقع / المنطقة</label>
+                    <input type="text" id="cfg-location" class="w-full bg-cream-50 border border-cream-200 rounded-xl px-3 py-2 text-sm font-semibold">
+                </div>
+                <div>
+                    <label class="block text-xs font-extrabold mb-1">رابط الموقع على الخريطة (اختياري)</label>
+                    <input type="url" id="cfg-map" class="w-full bg-cream-50 border border-cream-200 rounded-xl px-3 py-2 text-sm font-semibold">
+                </div>
+                <button onclick="saveContactConfig()" class="bg-cocoa-900 hover:bg-cocoa-800 text-white font-extrabold px-5 py-2.5 rounded-2xl text-xs">حفظ ومزامنة الإعدادات</button>
+            </div>
+        </section>
+    </main>
+
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-cocoa-900 text-white px-5 py-3 rounded-2xl text-xs font-bold shadow-xl"></div>
+
+    <script>
+        const STORAGE_KEYS = {
+            MENU: 'num1_menu_v3',
+            CONTACT: 'num1_contact_v3',
+            ORDERS: 'num1_orders_v3',
+            CHATS: 'num1_chats_v3'
+        };
+
+        const FIREBASE_DB_URL = "https://number-f6afa-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+        const defaultMenuItems = [
+            { id: 'cake-1', name: 'كيك البركاني', price: 10000, category: 'كيك عائلي', desc: 'قالب كيك شوكولاتة فاخر بصوص النوتيلا والكاكاو الساخن.', available: true, badge: 'الأكثر طلباً', image: '' },
+            { id: 'cake-2', name: 'مني بركاني', price: 2000, category: 'قوالب فردية', desc: 'حجم فردي مثالي لعشاق البركاني الغني بصوص الشوكولاتة.', available: true, badge: '', image: '' },
+            { id: 'cake-3', name: 'دسباسيتو كبير', price: 4000, category: 'كيك عائلي', desc: 'طبقات كيك إسفنجي رطب مع موس الشوكولاتة الغني.', available: true, badge: 'مميز', image: '' },
+            { id: 'cake-4', name: 'دسباسيتو صغير', price: 1500, category: 'قوالب فردية', desc: 'قالب دسباسيتو فردي بطعم الشوكولاتة الذائبة.', available: true, badge: '', image: '' },
+            { id: 'cake-5', name: 'كيك السعادة', price: 5000, category: 'كيك عائلي', desc: 'توليفة منزلية خاصة من الكيك الطري والكريمة الفاخرة.', available: true, badge: 'جديد', image: '' },
+            { id: 'cake-6', name: 'كيك بالصحن كبير', price: 3000, category: 'قطع وصحون', desc: 'قطعة كيك منزلية كبيرة مزينة بالصوص والمكسرات.', available: true, badge: '', image: '' },
+            { id: 'cake-7', name: 'كيك بالصحن وسط', price: 2000, category: 'قطع وصحون', desc: 'صحن كيك منزلي طازج بحجم وسط.', available: true, badge: '', image: '' },
+            { id: 'cake-8', name: 'كان كيك', price: 2000, category: 'قوالب فردية', desc: 'علبة كيك متعددة الطبقات محضرة طازجة يومياً.', available: true, badge: '', image: '' },
+            { id: 'cake-9', name: 'قطع كيك محشي', price: 1000, category: 'قطع وصحون', desc: 'قطع كيك طرية محشية بالكريمة والشوكولاتة.', available: true, badge: '' }
+        ];
+
+        let activeClientId = null;
+        let knownOrderIds = new Set();
+        let knownMsgKeys = new Set();
+        let firstLoad = true;
+        let swRegistration = null;
+        let originalTitle = document.title;
+        let titleBlinkTimer = null;
+
+        function updateBgAlertButton() {
+            const btn = document.getElementById('bgAlertBtn');
+            if (!btn) return;
+            if (!('Notification' in window)) {
+                btn.textContent = '⚠️ المتصفح لا يدعم الإشعارات';
+                return;
+            }
+            if (Notification.permission === 'granted') {
+                btn.textContent = '✅ إشعارات الخلفية مفعّلة';
+                btn.className = 'bg-emerald-100 text-emerald-900 border border-emerald-300 font-extrabold px-3.5 py-2 rounded-2xl text-xs';
+            } else if (Notification.permission === 'denied') {
+                btn.textContent = '🚫 الإشعارات محظورة من المتصفح';
+                btn.className = 'bg-rose-100 text-rose-900 border border-rose-300 font-extrabold px-3.5 py-2 rounded-2xl text-xs';
+            } else {
+                btn.textContent = '📲 تفعيل إشعارات الخلفية';
+                btn.className = 'bg-amber-500 hover:bg-amber-400 text-cocoa-900 font-extrabold px-3.5 py-2 rounded-2xl text-xs shadow';
+            }
+        }
+
+        async function registerAlertWorker() {
+            if (!('serviceWorker' in navigator)) return;
+            try {
+                const swCode = `
+                    self.addEventListener('notificationclick', function(event) {
+                        event.notification.close();
+                        event.waitUntil(
+                            clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
+                                for (const client of clientList) {
+                                    if ('focus' in client) {
+                                        return client.focus();
+                                    }
+                                }
+                                if (clients.openWindow) {
+                                    return clients.openWindow('./');
+                                }
+                            })
+                        );
+                    });
+                `;
+                const blob = new Blob([swCode], { type: 'application/javascript' });
+                const swUrl = URL.createObjectURL(blob);
+                swRegistration = await navigator.serviceWorker.register(swUrl);
+            } catch (e) {
+                swRegistration = null;
+            }
+        }
+
+        async function enableBgAlerts() {
+            testBeep();
+            if (!('Notification' in window)) {
+                showToast('هذا المتصفح لا يدعم إشعارات النظام.');
+                return;
+            }
+            try {
+                const perm = await Notification.requestPermission();
+                updateBgAlertButton();
+                if (perm === 'granted') {
+                    await registerAlertWorker();
+                    triggerSystemAlert('مطبخ نمبر ون', 'تم تفعيل التنبيه الصوتي وإشعارات الخلفية بنجاح.');
+                } else {
+                    showToast('يرجى السماح بالإشعارات من إعدادات المتصفح.');
+                }
+            } catch (e) {
+                showToast('تعذر تفعيل الإشعارات.');
+            }
+        }
+
+        function startTitleBlink(alertText) {
+            if (titleBlinkTimer) clearInterval(titleBlinkTimer);
+            let toggle = false;
+            titleBlinkTimer = setInterval(() => {
+                document.title = toggle ? originalTitle : ('🔔 ' + alertText);
+                toggle = !toggle;
+            }, 1200);
+        }
+
+        function stopTitleBlink() {
+            if (titleBlinkTimer) {
+                clearInterval(titleBlinkTimer);
+                titleBlinkTimer = null;
+            }
+            document.title = originalTitle;
+        }
+
+        function playNotificationChime() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const notes = [784, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    const startAt = ctx.currentTime + idx * 0.16;
+                    osc.frequency.setValueAtTime(freq, startAt);
+                    gain.gain.setValueAtTime(0.22, startAt);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.28);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(startAt);
+                    osc.stop(startAt + 0.3);
+                });
+            } catch (e) {}
+        }
+
+        async function triggerSystemAlert(title, body) {
+            playNotificationChime();
+            if (document.hidden || !document.hasFocus()) {
+                startTitleBlink(title);
+            }
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try {
+                    if (swRegistration && swRegistration.active) {
+                        await swRegistration.showNotification(title, {
+                            body,
+                            tag: 'num1-admin-alert',
+                            renotify: true,
+                            requireInteraction: false
+                        });
+                    } else {
+                        new Notification(title, { body, tag: 'num1-admin-alert' });
+                    }
+                } catch (e) {}
+            }
+        }
+
+        function safeJsonParse(raw, fallback) {
+            if (!raw) return fallback;
+            try { const v = JSON.parse(raw); return v ?? fallback; } catch (e) { return fallback; }
+        }
+
+        function formatIQD(n) { return Number(n || 0).toLocaleString('en-US') + ' د.ع'; }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.remove('hidden');
+            setTimeout(() => t.classList.add('hidden'), 3000);
+        }
+
+        function testBeep() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                osc.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.25);
+            } catch (e) {}
+        }
+
+        async function pushCloud(path, payload) {
+            const url = FIREBASE_DB_URL.replace(/\/$/, '');
+            try {
+                const res = await fetch(`${url}/numberOneStore/${path}.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                return res.ok;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        async function pullCloud() {
+            const url = FIREBASE_DB_URL.replace(/\/$/, '');
+            const statusEl = document.getElementById('connStatus');
+            try {
+                const res = await fetch(`${url}/numberOneStore.json`);
+                if (!res.ok) {
+                    if (statusEl) { statusEl.textContent = 'تنبيه: تحقق من صلاحيات السحابة (Rules)'; statusEl.className = 'text-xs font-bold text-rose-700 mt-0.5'; }
+                    return;
+                }
+                if (statusEl) { statusEl.textContent = '● متصل مباشر بالسحابة (يستقبل الطلبات والرسائل)'; statusEl.className = 'text-xs font-bold text-emerald-700 mt-0.5'; }
+                const d = await res.json();
+                if (d) {
+                    if (Array.isArray(d.menu) && d.menu.length) localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(d.menu));
+                    if (d.contact) localStorage.setItem(STORAGE_KEYS.CONTACT, JSON.stringify(d.contact));
+                    if (Array.isArray(d.orders)) localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(d.orders));
+                    if (d.chats && typeof d.chats === 'object') localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(d.chats));
+                }
+                const orders = safeJsonParse(localStorage.getItem(STORAGE_KEYS.ORDERS), []);
+                const chats = safeJsonParse(localStorage.getItem(STORAGE_KEYS.CHATS), {});
+                let newOrderAlert = null;
+                orders.forEach(o => {
+                    if (o && o.id && !knownOrderIds.has(o.id)) {
+                        knownOrderIds.add(o.id);
+                        if (!firstLoad && o.status === 'جديد' && !newOrderAlert) {
+                            newOrderAlert = {
+                                title: 'طلب جديد في مطبخ نمبر ون',
+                                body: `${o.customerName || 'زبون'} • المجموع: ${formatIQD(o.total)}`
+                            };
+                        }
+                    }
+                });
+
+                let newMsgAlert = null;
+                Object.keys(chats).forEach(cid => {
+                    const thread = chats[cid];
+                    const msgs = Array.isArray(thread?.messages) ? thread.messages : [];
+                    msgs.forEach((m, i) => {
+                        const key = `${cid}:${i}:${m.sender || ''}:${m.time || ''}:${m.text || ''}`;
+                        if (!knownMsgKeys.has(key)) {
+                            knownMsgKeys.add(key);
+                            if (!firstLoad && m.sender === 'customer' && !newMsgAlert) {
+                                newMsgAlert = {
+                                    title: `رسالة جديدة من ${thread.customerName || 'زبون'}`,
+                                    body: m.text || 'لديك رسالة جديدة من زبون'
+                                };
+                            }
+                        }
+                    });
+                });
+
+                if (!firstLoad) {
+                    if (newOrderAlert) {
+                        triggerSystemAlert(newOrderAlert.title, newOrderAlert.body);
+                    } else if (newMsgAlert) {
+                        triggerSystemAlert(newMsgAlert.title, newMsgAlert.body);
+                    }
+                }
+                firstLoad = false;
+                renderAll();
+            } catch (e) {
+                if (statusEl) { statusEl.textContent = 'تعذر الاتصال بالسحابة حالياً'; statusEl.className = 'text-xs font-bold text-rose-700 mt-0.5'; }
+            }
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.admin-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById('panel-' + tab).classList.remove('hidden');
+            document.querySelectorAll('.admin-tab').forEach(b => {
+                b.className = 'admin-tab bg-white text-cocoa-900 border border-cream-200 font-extrabold py-3 px-4 rounded-2xl text-xs sm:text-sm';
+            });
+            document.getElementById('tab-' + tab).className = 'admin-tab bg-cocoa-900 text-white font-extrabold py-3 px-4 rounded-2xl text-xs sm:text-sm shadow';
+            renderAll();
+        }
+
+        async function setOrderStatus(idx, status) {
+            const orders = safeJsonParse(localStorage.getItem(STORAGE_KEYS.ORDERS), []);
+            if (!orders[idx]) return;
+            orders[idx].status = status;
+            localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
+            await pushCloud('orders', orders);
+            renderOrders();
+            showToast('تم تحديث حالة الطلب.');
+        }
+
+        async function deleteOrder(idx) {
+            const orders = safeJsonParse(localStorage.getItem(STORAGE_KEYS.ORDERS), []);
+            orders.splice(idx, 1);
+            localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
+            await pushCloud('orders', orders);
+            renderOrders();
+            showToast('تم حذف الطلب.');
+        }
+
+        async function clearAllOrders() {
+            localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify([]));
+            await pushCloud('orders', []);
+            renderOrders();
+            showToast('تم مسح جميع الطلبات.');
+        }
+
+        function renderOrders() {
+            const orders = safeJsonParse(localStorage.getItem(STORAGE_KEYS.ORDERS), []);
+            document.getElementById('count-orders').textContent = orders.length;
+            const list = document.getElementById('orders-list');
+            if (!orders.length) {
+                list.innerHTML = `<div class="bg-white border border-cream-200 rounded-3xl p-6 text-center text-xs font-bold text-cocoa-700">لا توجد طلبات واردة حالياً.</div>`;
+                return;
+            }
+            list.innerHTML = orders.map((o, idx) => `
+                <div class="bg-white border border-cream-200 rounded-3xl p-4 shadow-sm space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cream-100 pb-2">
+                        <div>
+                            <span class="font-extrabold text-sm">${o.id || ('طلب #' + (idx + 1))}</span>
+                            <span class="text-xs text-cocoa-700 mr-2">${o.createdAt || ''}</span>
+                        </div>
+                        <span class="text-xs font-extrabold bg-amber-100 text-amber-900 px-3 py-1 rounded-full">${o.status || 'جديد'}</span>
+                    </div>
+                    <div class="text-xs font-bold space-y-1">
+                        <div>الزبون: ${o.customerName || '-'} | الهاتف: ${o.customerPhone || '-'}</div>
+                        <div>الاستلام: ${o.deliveryMethod || '-'} | العنوان: ${o.address || '-'}</div>
+                        ${o.notes ? `<div class="text-caramel-600">ملاحظات: ${o.notes}</div>` : ''}
+                    </div>
+                    <div class="bg-cream-50 rounded-2xl p-2.5 text-xs space-y-1">
+                        ${(o.items || []).map(it => `<div>• ${it.name} (${it.qty}) = ${formatIQD(it.lineTotal)}</div>`).join('')}
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <span class="font-black text-sm text-caramel-600">المجموع: ${formatIQD(o.total)}</span>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button onclick="setOrderStatus(${idx}, 'قيد التحضير')" class="text-xs font-bold bg-amber-50 text-amber-900 px-2.5 py-1 rounded-xl">قيد التحضير</button>
+                            <button onclick="setOrderStatus(${idx}, 'مكتمل')" class="text-xs font-bold bg-emerald-50 text-emerald-900 px-2.5 py-1 rounded-xl">مكتمل</button>
+                            <button onclick="deleteOrder(${idx})" class="text-xs font-bold text-rose-700 px-2 py-1 hover:underline">حذف</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderChats() {
+            const chats = safeJsonParse(localStorage.getItem(STORAGE_KEYS.CHATS), {});
+            const keys = Object.keys(chats);
+            document.getElementById('count-chats').textContent = keys.length;
+            const threadsEl = document.getElementById('chats-threads-list');
+            if (!keys.length) {
+                threadsEl.innerHTML = `<div class="text-center text-xs font-bold text-cocoa-700 py-8">لا توجد رسائل بعد.</div>`;
+                document.getElementById('admin-chat-box').innerHTML = '';
+                return;
+            }
+            if (!activeClientId || !chats[activeClientId]) activeClientId = keys[0];
+            threadsEl.innerHTML = keys.map(cid => {
+                const c = chats[cid];
+                const lastMsg = (c.messages && c.messages.length) ? c.messages[c.messages.length - 1].text : '';
+                const selected = cid === activeClientId;
+                return `
+                    <button onclick="selectChat('${cid}')" class="w-full text-right p-3 rounded-2xl border ${selected ? 'bg-cocoa-900 text-white border-cocoa-900' : 'bg-cream-50 text-cocoa-900 border-cream-200'}">
+                        <div class="font-extrabold text-xs">${c.customerName || 'زبون'}</div>
+                        <div class="text-[11px] opacity-80 truncate mt-0.5">${lastMsg}</div>
+                    </button>
+                `;
+            }).join('');
+
+            const cur = chats[activeClientId];
+            document.getElementById('admin-chat-header').textContent = `${cur.customerName || 'زبون'} ${cur.customerPhone ? '(' + cur.customerPhone + ')' : ''}`;
+            const box = document.getElementById('admin-chat-box');
+            box.innerHTML = (cur.messages || []).map(m => {
+                const isAdm = m.sender === 'admin';
+                return `
+                    <div class="flex flex-col ${isAdm ? 'items-end' : 'items-start'}">
+                        <div class="max-w-[82%] px-3.5 py-2 rounded-2xl text-xs whitespace-pre-line ${isAdm ? 'bg-emerald-700 text-white rounded-bl-none' : 'bg-cream-100 text-cocoa-900 rounded-br-none'}">${m.text}</div>
+                        <span class="text-[10px] text-cocoa-700 mt-0.5">${isAdm ? 'الأدمن' : 'الزبون'} • ${m.time || ''}</span>
+                    </div>
+                `;
+            }).join('');
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function selectChat(cid) { activeClientId = cid; renderChats(); }
+
+        async function sendAdminReply(e) {
+            e.preventDefault();
+            if (!activeClientId) return;
+            const input = document.getElementById('admin-reply-input');
+            const text = input.value.trim();
+            if (!text) return;
+            await pullCloud();
+            const chats = safeJsonParse(localStorage.getItem(STORAGE_KEYS.CHATS), {});
+            if (!chats[activeClientId]) return;
+            chats[activeClientId].messages.push({
+                sender: 'admin',
+                text,
+                time: new Date().toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })
+            });
+            localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chats));
+            await pushCloud('chats', chats);
+            input.value = '';
+            renderChats();
+        }
+
+        function renderMenuAdmin() {
+            const menu = safeJsonParse(localStorage.getItem(STORAGE_KEYS.MENU), defaultMenuItems);
+            const list = document.getElementById('admin-menu-list');
+            list.innerHTML = menu.map((item, idx) => `
+                <div class="bg-white border border-cream-200 rounded-3xl p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-sm">${item.name}</span>
+                        <span class="text-xs font-extrabold text-caramel-600">${formatIQD(item.price)}</span>
+                    </div>
+                    <p class="text-xs text-cocoa-700">${item.category}</p>
+                    <button onclick="toggleItemAvailability(${idx})" class="w-full py-2 rounded-xl text-xs font-extrabold ${item.available !== false ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">
+                        ${item.available !== false ? 'متوفر للزبائن (اضغط للإخفاء)' : 'مخفي حالياً (اضغط للإظهار)'}
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        async function toggleItemAvailability(idx) {
+            const menu = safeJsonParse(localStorage.getItem(STORAGE_KEYS.MENU), defaultMenuItems);
+            menu[idx].available = menu[idx].available === false ? true : false;
+            localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menu));
+            await pushCloud('menu', menu);
+            renderMenuAdmin();
+            showToast('تم تحديث حالة الصنف ومزامنته.');
+        }
+
+        async function resetDefaultMenu() {
+            localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(defaultMenuItems));
+            await pushCloud('menu', defaultMenuItems);
+            renderMenuAdmin();
+            showToast('تمت استعادة القائمة الافتراضية.');
+        }
+
+        function loadForms() {
+            const cfg = safeJsonParse(localStorage.getItem(STORAGE_KEYS.CONTACT), { phone: '07700000000', location: 'الموصل — توصيل واستلام منزلي', mapUrl: '' });
+            document.getElementById('cfg-phone').value = cfg.phone || '';
+            document.getElementById('cfg-location').value = cfg.location || '';
+            document.getElementById('cfg-map').value = cfg.mapUrl || '';
+        }
+
+        async function saveContactConfig() {
+            const cfg = {
+                phone: document.getElementById('cfg-phone').value.trim(),
+                location: document.getElementById('cfg-location').value.trim(),
+                mapUrl: document.getElementById('cfg-map').value.trim()
+            };
+            localStorage.setItem(STORAGE_KEYS.CONTACT, JSON.stringify(cfg));
+            await pushCloud('contact', cfg);
+            showToast('تم حفظ ومزامنة معلومات التواصل.');
+        }
+
+        function renderAll() {
+            renderOrders();
+            renderChats();
+            renderMenuAdmin();
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) stopTitleBlink();
+        });
+        window.addEventListener('focus', stopTitleBlink);
+        window.addEventListener('storage', renderAll);
+        updateBgAlertButton();
+        registerAlertWorker();
+        loadForms();
+        renderAll();
+        pullCloud();
+        setInterval(pullCloud, 4000);
+    </script>
+</body>
+</html>
